@@ -11,10 +11,13 @@
   const retryBtn = document.getElementById('retryBtn');
   const switchBtn = document.getElementById('switchBtn');
 
+  const goalValue = document.getElementById('goalValue');
   const scoreValue = document.getElementById('scoreValue');
+  const timeValue = document.getElementById('timeValue');
   const lightValue = document.getElementById('lightValue');
   const mirrorValue = document.getElementById('mirrorValue');
   const integrityValue = document.getElementById('integrityValue');
+  const LEVEL_1_GOAL = 3;
   const irisReadout = document.getElementById('irisReadout');
   const targetReadout = document.getElementById('targetReadout');
   const alignReadout = document.getElementById('alignReadout');
@@ -64,8 +67,9 @@
   ];
 
   const state = {
-    mode: 'title', // 'title' | 'playing' | 'gameover'
+    mode: 'title', // 'title' | 'playing' | 'gameover' | 'victory'
     time: 0,
+    elapsedTime: 0,
     score: 0,
     light: 100,
     integrity: 3,
@@ -204,6 +208,7 @@
 
   function resetGame() {
     state.mode = 'playing';
+    state.elapsedTime = 0;
     state.score = 0;
     state.light = 100;
     state.integrity = 3;
@@ -235,6 +240,8 @@
 
   function adjustIris(delta) {
     if (state.mode !== 'playing') return;
+
+    state.elapsedTime += dt;
     state.irisRadius = Math.max(
       APERTURE_MIN,
       Math.min(APERTURE_MAX, state.irisRadius + delta)
@@ -258,6 +265,8 @@
 
   function toggleMirrors() {
     if (state.mode !== 'playing') return;
+
+    state.elapsedTime += dt;
     state.mirrorAngle = (state.mirrorAngle + 45) % 360;
     state.switchFlash = 1;
     spawnBurst(CX - 255, CY - 115, '#ffd37a', 8);
@@ -309,11 +318,20 @@
     return state.mirrorAngle === state.requiredAngle;
   }
 
+  function formatElapsed(sec) {
+    const total = Math.floor(sec);
+    const m = String(Math.floor(total / 60)).padStart(2, '0');
+    const s = String(total % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
   function syncHud() {
+    if (goalValue) goalValue.textContent = `${Math.min(state.score, LEVEL_1_GOAL)}/${LEVEL_1_GOAL}`;
     scoreValue.textContent = String(state.score);
+    if (timeValue) timeValue.textContent = formatElapsed(state.elapsedTime);
     lightValue.textContent = `${Math.max(0, Math.round(state.light))}%`;
     mirrorValue.textContent = `${state.mirrorAngle}°`;
-    integrityValue.textContent = `${state.integrity}/3`;
+    if (integrityValue) integrityValue.textContent = `${state.integrity}/3`;
 
     const irisPct = Math.round(
       ((state.irisRadius - APERTURE_MIN) / (APERTURE_MAX - APERTURE_MIN)) * 100
@@ -357,6 +375,8 @@
 
     if (state.mode !== 'playing') return;
 
+    state.elapsedTime += dt;
+
     // Iris blade focusing controls
     const focusSpeed = 120;
     if (state.keys.up) state.irisRadius += focusSpeed * dt;
@@ -394,6 +414,15 @@
         state.lastResultTimer = 2.0;
         spawnBurst(CX, CY, '#ffe29c', 22);
         console.info(`[G1567] Captured ${state.currentSilhouette.name} (${matchPct}% match)! Score: ${state.score}`);
+        if (state.score >= LEVEL_1_GOAL) {
+          state.mode = 'victory';
+          switchBtn.disabled = true;
+          endTitle.textContent = 'Level 1 Complete';
+          finalScore.textContent = `${state.score}/${LEVEL_1_GOAL} in ${formatElapsed(state.elapsedTime)}`;
+          gameOverOverlay.classList.remove('hidden');
+          syncHud(); // Freeze final readout
+          return;
+        }
         pickNextTarget();
       }
     } else if (sharpness <= 0.62) {
@@ -933,6 +962,8 @@
     'wheel',
     (e) => {
       if (state.mode !== 'playing') return;
+
+    state.elapsedTime += dt;
       e.preventDefault();
       if (e.deltaY < 0) actionIrisOpen();
       else if (e.deltaY > 0) actionIrisClose();
@@ -958,6 +989,8 @@
       pointerReadout.textContent = `${Math.round(px)}, ${Math.round(py)}`;
     }
     if (state.mode !== 'playing') return;
+
+    state.elapsedTime += dt;
 
     // Click falling drips to clear them
     for (let i = state.drips.length - 1; i >= 0; i--) {
