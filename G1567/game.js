@@ -8,8 +8,30 @@
   const gameOverOverlay = document.getElementById('gameOverOverlay');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
   const retryBtn = document.getElementById('retryBtn');
   const switchBtn = document.getElementById('switchBtn');
+
+  const LEVELS = {
+    1: {
+      id: 1,
+      name: 'Level 1',
+      goal: 3,
+      hazardsEnabled: false,
+      fadeBase: 2.6,
+      dripInterval: 2.9,
+      bgCoreColor: 'rgba(110, 56, 18, ',
+    },
+    2: {
+      id: 2,
+      name: 'Level 2 Finale',
+      goal: 5,
+      hazardsEnabled: true,
+      fadeBase: 3.4,
+      dripInterval: 2.0,
+      bgCoreColor: 'rgba(165, 68, 16, ',
+    },
+  };
 
   const goalValue = document.getElementById('goalValue');
   const scoreValue = document.getElementById('scoreValue');
@@ -70,6 +92,7 @@
 
   const state = {
     mode: 'title', // 'title' | 'playing' | 'gameover' | 'victory'
+    level: 1,
     time: 0,
     elapsedTime: 0,
     score: 0,
@@ -208,7 +231,14 @@
     state.captureLocked = false;
   }
 
-  function resetGame() {
+  function getLevelConfig() {
+    return LEVELS[state.level] || LEVELS[1];
+  }
+
+  function startLevel(levelNum) {
+    const cfg = LEVELS[levelNum] || LEVELS[1];
+    state.level = cfg.id;
+    state.hazardsEnabled = cfg.hazardsEnabled;
     state.mode = 'playing';
     state.elapsedTime = 0;
     state.score = 0;
@@ -219,10 +249,13 @@
     state.mirrorAngle = 0;
     state.mirrorDisplayAngle = 0;
     state.captureProgress = 0;
+    state.captureLocked = false;
     state.firstSuccessDone = false;
     state.drips = [];
-    state.dripTimer = 1.6;
+    state.dripTimer = cfg.dripInterval;
     state.particles = [];
+    state.keys.up = false;
+    state.keys.down = false;
     state.switchFlash = 0;
     state.captureFlash = 0;
     state.hitFlash = 0;
@@ -235,9 +268,14 @@
     pickNextTarget();
     startOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
+    if (nextLevelBtn) nextLevelBtn.classList.add('hidden');
     switchBtn.disabled = false;
     syncHud();
-    console.info('[G1567 Amber Aperture] Simulation started.');
+    console.info(`[G1567 Amber Aperture] Started ${cfg.name} (goal: ${cfg.goal}, drips: ${cfg.hazardsEnabled}).`);
+  }
+
+  function resetGame() {
+    startLevel(state.level);
   }
 
   function adjustIris(delta) {
@@ -332,7 +370,8 @@
   }
 
   function syncHud() {
-    if (goalValue) goalValue.textContent = `${Math.min(state.score, LEVEL_1_GOAL)}/${LEVEL_1_GOAL}`;
+    const cfg = getLevelConfig();
+    if (goalValue) goalValue.textContent = `${Math.min(state.score, cfg.goal)}/${cfg.goal}`;
     scoreValue.textContent = String(state.score);
     if (timeValue) timeValue.textContent = formatElapsed(state.elapsedTime);
     lightValue.textContent = `${Math.max(0, Math.round(state.light))}%`;
@@ -420,15 +459,19 @@
         state.lastResultTimer = 2.0;
         spawnBurst(CX, CY, '#ffe29c', 22);
         console.info(`[G1567] Captured ${state.currentSilhouette.name} (${matchPct}% match)! Score: ${state.score}`);
-        if (state.score >= LEVEL_1_GOAL) {
+        const cfg = getLevelConfig();
+        if (state.score >= cfg.goal) {
           state.mode = 'victory';
           switchBtn.disabled = true;
           if (endEyebrow) endEyebrow.textContent = 'Objective Complete';
-          endTitle.textContent = 'Level 1 Complete';
+          endTitle.textContent = `${cfg.name} Complete`;
           if (endReason) {
-            endReason.textContent = `Captured all ${LEVEL_1_GOAL} sharp silhouettes before the light faded.`;
+            endReason.textContent = `Captured all ${cfg.goal} sharp silhouettes before the light faded.`;
           }
-          finalScore.textContent = `${state.score}/${LEVEL_1_GOAL} in ${formatElapsed(state.elapsedTime)}`;
+          finalScore.textContent = `${state.score}/${cfg.goal} in ${formatElapsed(state.elapsedTime)}`;
+          if (nextLevelBtn) {
+            nextLevelBtn.classList.toggle('hidden', state.level !== 1);
+          }
           gameOverOverlay.classList.remove('hidden');
           syncHud(); // Freeze final readout
           return;
@@ -481,12 +524,27 @@
 
   function drawBackground() {
     const lightRatio = Math.max(0.18, state.light / 100);
+    const cfg = getLevelConfig();
     const bgGrad = ctx.createRadialGradient(CX, CY - 40, 30, CX, CY, W * 0.68);
-    bgGrad.addColorStop(0, `rgba(110, 56, 18, ${0.42 * lightRatio})`);
-    bgGrad.addColorStop(0.55, '#1b1008');
+    bgGrad.addColorStop(0, `${cfg.bgCoreColor}${0.42 * lightRatio})`);
+    bgGrad.addColorStop(0.55, state.level === 2 ? '#231008' : '#1b1008');
     bgGrad.addColorStop(1, '#0b0604');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
+
+    // Draw Level 2 ceiling resin drip spouts
+    if (state.level === 2) {
+      ctx.fillStyle = '#5c2a0c';
+      for (const sx of [CX - 90, CX, CX + 90]) {
+        ctx.beginPath();
+        ctx.moveTo(sx - 12, 0);
+        ctx.lineTo(sx + 12, 0);
+        ctx.lineTo(sx + 4, 34);
+        ctx.lineTo(sx - 4, 34);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     // Fossilized cavern rock silhouettes (ceiling & sides)
     ctx.fillStyle = '#0d0704';
@@ -939,8 +997,9 @@
   }
 
   // Input listeners
-  startBtn.addEventListener('click', resetGame);
+  startBtn.addEventListener('click', () => startLevel(1));
   restartBtn.addEventListener('click', resetGame);
+  if (nextLevelBtn) nextLevelBtn.addEventListener('click', () => startLevel(2));
   if (retryBtn) retryBtn.addEventListener('click', resetGame);
   switchBtn.addEventListener('click', toggleMirrors);
   window.addEventListener('resize', updateCanvasReadout);
