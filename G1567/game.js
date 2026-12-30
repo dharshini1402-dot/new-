@@ -34,6 +34,7 @@
   const APERTURE_OUTER = 140;
   const APERTURE_MIN = 26;
   const APERTURE_MAX = 114;
+  const IRIS_STEP = 6; // Exact same delta for one key press, one node click, or one wheel step
 
   function mapPointerToLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -218,6 +219,29 @@
     switchBtn.disabled = false;
     syncHud();
     console.info('[G1567 Amber Aperture] Simulation started.');
+  }
+
+  function adjustIris(delta) {
+    if (state.mode !== 'playing') return;
+    state.irisRadius = Math.max(
+      APERTURE_MIN,
+      Math.min(APERTURE_MAX, state.irisRadius + delta)
+    );
+    syncPartStates();
+    syncHud();
+  }
+
+  function actionIrisOpen() {
+    adjustIris(IRIS_STEP);
+  }
+
+  function actionIrisClose() {
+    adjustIris(-IRIS_STEP);
+  }
+
+  function clearHeldInput() {
+    state.keys.up = false;
+    state.keys.down = false;
   }
 
   function toggleMirrors() {
@@ -854,12 +878,14 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (!e.repeat && state.mode === 'playing') actionIrisOpen();
       state.keys.up = true;
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      if (!e.repeat && state.mode === 'playing') actionIrisClose();
       state.keys.down = true;
     } else if (e.code === 'Space' && state.mode === 'playing') {
       e.preventDefault();
-      toggleMirrors();
+      if (!e.repeat) toggleMirrors();
     }
   });
 
@@ -871,16 +897,15 @@
     }
   });
 
+  window.addEventListener('blur', clearHeldInput);
+
   canvas.addEventListener(
     'wheel',
     (e) => {
       if (state.mode !== 'playing') return;
       e.preventDefault();
-      state.irisRadius = Math.max(
-        APERTURE_MIN,
-        Math.min(APERTURE_MAX, state.irisRadius - Math.sign(e.deltaY) * 6)
-      );
-      syncHud();
+      if (e.deltaY < 0) actionIrisOpen();
+      else if (e.deltaY > 0) actionIrisClose();
     },
     { passive: false }
   );
@@ -912,6 +937,18 @@
         state.drips.splice(i, 1);
         return;
       }
+    }
+
+    // Clicking left/right aperture nodes steps iris close/open by the exact same IRIS_STEP
+    const leftNode = interactiveParts.find((p) => p.id === 'leftNode');
+    const rightNode = interactiveParts.find((p) => p.id === 'rightNode');
+    if (leftNode && Math.hypot(px - leftNode.x, py - leftNode.y) <= leftNode.shape.r + 8) {
+      actionIrisClose();
+      return;
+    }
+    if (rightNode && Math.hypot(px - rightNode.x, py - rightNode.y) <= rightNode.shape.r + 8) {
+      actionIrisOpen();
+      return;
     }
 
     // Clicking inside the mirror panels also toggles the switch
