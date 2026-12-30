@@ -20,6 +20,8 @@
       hazardsEnabled: false,
       fadeBase: 2.6,
       dripInterval: 2.9,
+      maxActiveDrips: 0,
+      lightRestore: 24,
       bgCoreColor: 'rgba(110, 56, 18, ',
     },
     2: {
@@ -27,8 +29,10 @@
       name: 'Level 2 Finale',
       goal: 5,
       hazardsEnabled: true,
-      fadeBase: 3.4,
-      dripInterval: 2.0,
+      fadeBase: 3.1, // Tuned for repeatable clean win with light pressure on delayed runs
+      dripInterval: 1.9,
+      maxActiveDrips: 3,
+      lightRestore: 26,
       bgCoreColor: 'rgba(165, 68, 16, ',
     },
   };
@@ -96,6 +100,9 @@
     dripJamSpeedFactor: 0.45,
     dripSpeedBase: 46,
     maxActiveDrips: 4,
+    warningDuration: 1.4,
+    activeDuration: 3.0,
+    recoveryDuration: 1.8,
   };
 
   const state = {
@@ -107,6 +114,8 @@
     light: 100,
     integrity: 3,
     jamTimer: 0,
+    hazardPhase: 'recovery', // 'warning' | 'active' | 'recovery'
+    hazardTimer: 1.2,
     irisRadius: 72,
     irisVelocity: 0,
     targetRadius: 64,
@@ -254,6 +263,8 @@
     state.light = 100;
     state.integrity = 3;
     state.jamTimer = 0;
+    state.hazardPhase = 'recovery';
+    state.hazardTimer = 1.2;
     state.irisRadius = 72;
     state.irisVelocity = 0;
     state.mirrorAngle = 0;
@@ -495,12 +506,29 @@
       state.captureProgress = Math.max(0, state.captureProgress - dt * 0.35);
     }
 
-    // Step 12: Level 2-only hardening resin drip constraint
+    // Step 13: Level 2 3-phase hazard cycle (warning -> active -> recovery)
     if (state.hazardsEnabled) {
-      state.dripTimer -= dt;
-      if (state.dripTimer <= 0 && state.drips.length < level2Constraints.maxActiveDrips) {
-        spawnDrip();
-        state.dripTimer = Math.max(1.0, cfg.dripInterval - state.score * 0.14) + Math.random() * 0.7;
+      state.hazardTimer -= dt;
+      if (state.hazardTimer <= 0) {
+        if (state.hazardPhase === 'recovery') {
+          state.hazardPhase = 'warning';
+          state.hazardTimer = level2Constraints.warningDuration;
+        } else if (state.hazardPhase === 'warning') {
+          state.hazardPhase = 'active';
+          state.hazardTimer = level2Constraints.activeDuration;
+          state.dripTimer = 0.1;
+        } else {
+          state.hazardPhase = 'recovery';
+          state.hazardTimer = level2Constraints.recoveryDuration;
+        }
+      }
+
+      if (state.hazardPhase === 'active') {
+        state.dripTimer -= dt;
+        if (state.dripTimer <= 0 && state.drips.length < level2Constraints.maxActiveDrips) {
+          spawnDrip();
+          state.dripTimer = Math.max(0.85, cfg.dripInterval * 0.65 - state.score * 0.1);
+        }
       }
 
       for (let i = state.drips.length - 1; i >= 0; i--) {
@@ -546,10 +574,12 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Draw Level 2 ceiling resin drip spouts
+    // Draw Level 2 ceiling resin drip spouts with warning glow
     if (state.level === 2) {
-      ctx.fillStyle = '#5c2a0c';
+      const warning = state.hazardPhase === 'warning';
+      const active = state.hazardPhase === 'active';
       for (const sx of [CX - 90, CX, CX + 90]) {
+        ctx.fillStyle = warning ? '#c45814' : active ? '#8c3b10' : '#4a210a';
         ctx.beginPath();
         ctx.moveTo(sx - 12, 0);
         ctx.lineTo(sx + 12, 0);
@@ -557,6 +587,21 @@
         ctx.lineTo(sx - 4, 34);
         ctx.closePath();
         ctx.fill();
+        if (warning) {
+          const pulse = 5 + Math.sin(state.time * 14) * 2.5;
+          ctx.fillStyle = '#ffd36e';
+          ctx.beginPath();
+          ctx.arc(sx, 36, pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (warning) {
+        ctx.save();
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd36e';
+        ctx.fillText('Resin Drip Warning!', CX, 56);
+        ctx.restore();
       }
     }
 
