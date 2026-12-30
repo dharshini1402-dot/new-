@@ -78,6 +78,7 @@
     currentSilhouette: SILHOUETTES[0],
     hazardsEnabled: false, // Step 03: keep hardening resin drips inactive
     firstSuccessDone: false,
+    selectedPartId: null,
     drips: [],
     dripTimer: 1.8,
     particles: [],
@@ -86,6 +87,103 @@
     captureFlash: 0,
     hitFlash: 0,
   };
+
+  // Interactive objects with position, shape, state, and reset values
+  const interactiveParts = [
+    {
+      id: 'leftMirror',
+      label: 'Left Mirror',
+      x: CX - 255,
+      y: CY - 115,
+      shape: { type: 'circle', r: 34 },
+      state: 'idle',
+      reset: { x: CX - 255, y: CY - 115, state: 'idle', value: 0 },
+      value: 0,
+    },
+    {
+      id: 'rightMirror',
+      label: 'Right Mirror',
+      x: CX + 255,
+      y: CY - 115,
+      shape: { type: 'circle', r: 34 },
+      state: 'idle',
+      reset: { x: CX + 255, y: CY - 115, state: 'idle', value: 0 },
+      value: 0,
+    },
+    {
+      id: 'leftNode',
+      label: 'Focus Node L',
+      x: CX - APERTURE_OUTER - 38,
+      y: CY,
+      shape: { type: 'circle', r: 18 },
+      state: 'idle',
+      reset: { x: CX - APERTURE_OUTER - 38, y: CY, state: 'idle', value: 72 },
+      value: 72,
+    },
+    {
+      id: 'rightNode',
+      label: 'Focus Node R',
+      x: CX + APERTURE_OUTER + 38,
+      y: CY,
+      shape: { type: 'circle', r: 18 },
+      state: 'idle',
+      reset: { x: CX + APERTURE_OUTER + 38, y: CY, state: 'idle', value: 72 },
+      value: 72,
+    },
+    {
+      id: 'apertureCore',
+      label: 'Iris Aperture',
+      x: CX,
+      y: CY,
+      shape: { type: 'circle', r: APERTURE_OUTER },
+      state: 'idle',
+      reset: { x: CX, y: CY, state: 'idle', value: 72 },
+      value: 72,
+    },
+  ];
+
+  function resetInteractiveParts() {
+    for (const part of interactiveParts) {
+      part.x = part.reset.x;
+      part.y = part.reset.y;
+      part.state = part.reset.state;
+      part.value = part.reset.value;
+    }
+    state.selectedPartId = null;
+  }
+
+  function hitTestPart(px, py) {
+    // Check smaller controls before central aperture
+    for (const part of interactiveParts) {
+      if (part.id === 'apertureCore') continue;
+      if (Math.hypot(px - part.x, py - part.y) <= part.shape.r + 8) return part;
+    }
+    const core = interactiveParts.find((p) => p.id === 'apertureCore');
+    if (core && Math.hypot(px - core.x, py - core.y) <= core.shape.r) return core;
+    return null;
+  }
+
+  function syncPartStates() {
+    const aligned = isMirrorAligned();
+    const focused = Math.abs(state.irisRadius - state.targetRadius) <= 10;
+    for (const part of interactiveParts) {
+      if (part.id === 'leftMirror' || part.id === 'rightMirror') {
+        part.value = state.mirrorAngle;
+        part.state = aligned
+          ? 'completed'
+          : state.selectedPartId === part.id
+            ? 'selected'
+            : 'idle';
+      } else if (part.id === 'leftNode' || part.id === 'rightNode' || part.id === 'apertureCore') {
+        part.value = Math.round(state.irisRadius);
+        part.state = focused
+          ? 'completed'
+          : state.selectedPartId === part.id
+            ? 'selected'
+            : 'idle';
+      }
+    }
+  }
 
   function pickNextTarget() {
     const idx = Math.floor(Math.random() * SILHOUETTES.length);
@@ -113,6 +211,7 @@
     state.switchFlash = 0;
     state.captureFlash = 0;
     state.hitFlash = 0;
+    resetInteractiveParts();
     pickNextTarget();
     startOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
@@ -292,6 +391,7 @@
       }
     }
 
+    syncPartStates();
     syncHud();
   }
 
@@ -699,6 +799,26 @@
     ctx.restore();
   }
 
+  function drawPartStateRing(part) {
+    ctx.save();
+    if (part.state === 'selected') {
+      ctx.strokeStyle = '#7ce8ff';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(part.x, part.y, part.shape.r + 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (part.state === 'completed') {
+      ctx.strokeStyle = '#9ef068';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(part.x, part.y, part.shape.r + 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
@@ -707,6 +827,9 @@
     drawMirrorPanel(CX + 255, CY - 115, -state.mirrorDisplayAngle);
     drawTwoNodeHousing();
     drawAperture();
+    for (const part of interactiveParts) {
+      drawPartStateRing(part);
+    }
     if (state.hazardsEnabled) drawDrips();
     drawParticles();
     drawCornerGuides();
@@ -767,6 +890,9 @@
     if (pointerReadout) {
       pointerReadout.textContent = `${Math.round(pt.x)}, ${Math.round(pt.y)}`;
     }
+    const hit = hitTestPart(pt.x, pt.y);
+    state.selectedPartId = hit ? hit.id : null;
+    syncPartStates();
   });
 
   canvas.addEventListener('pointerdown', (e) => {
