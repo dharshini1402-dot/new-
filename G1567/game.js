@@ -9,6 +9,7 @@
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
   const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
   const retryBtn = document.getElementById('retryBtn');
   const muteBtn = document.getElementById('muteBtn');
   const switchBtn = document.getElementById('switchBtn');
@@ -346,6 +347,7 @@
     startOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
     if (nextLevelBtn) nextLevelBtn.classList.add('hidden');
+    if (playAgainBtn) playAgainBtn.classList.add('hidden');
     switchBtn.disabled = false;
     syncHud();
     console.info(`[G1567 Amber Aperture] Started ${cfg.name} (goal: ${cfg.goal}, drips: ${cfg.hazardsEnabled}).`);
@@ -566,6 +568,9 @@
           finalScore.textContent = `${state.score}/${cfg.goal} in ${formatElapsed(state.elapsedTime)}`;
           if (nextLevelBtn) {
             nextLevelBtn.classList.toggle('hidden', state.level !== 1);
+          }
+          if (playAgainBtn) {
+            playAgainBtn.classList.toggle('hidden', state.level !== 2);
           }
           gameOverOverlay.classList.remove('hidden');
           syncHud(); // Freeze final readout
@@ -1141,6 +1146,7 @@
   startBtn.addEventListener('click', () => startLevel(1));
   restartBtn.addEventListener('click', resetGame);
   if (nextLevelBtn) nextLevelBtn.addEventListener('click', () => startLevel(2));
+  if (playAgainBtn) playAgainBtn.addEventListener('click', () => startLevel(1));
   if (retryBtn) retryBtn.addEventListener('click', resetGame);
   if (muteBtn) {
     muteBtn.addEventListener('click', () => {
