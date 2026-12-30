@@ -25,6 +25,8 @@
   const canvasSizeReadout = document.getElementById('canvasSizeReadout');
   const finalScore = document.getElementById('finalScore');
   const endTitle = document.getElementById('endTitle');
+  const endEyebrow = document.getElementById('endEyebrow');
+  const endReason = document.getElementById('endReason');
 
   const LOGICAL_W = 960;
   const LOGICAL_H = 540;
@@ -305,11 +307,15 @@
     }
   }
 
-  function endGame(reason) {
+  function endGame(reason, detail) {
     state.mode = 'gameover';
     switchBtn.disabled = true;
+    if (endEyebrow) endEyebrow.textContent = 'Run Ended';
     endTitle.textContent = reason;
-    finalScore.textContent = String(state.score);
+    if (endReason) {
+      endReason.textContent = detail || 'Cavern light faded before all silhouettes were captured.';
+    }
+    finalScore.textContent = `${state.score}/${LEVEL_1_GOAL} in ${formatElapsed(state.elapsedTime)}`;
     gameOverOverlay.classList.remove('hidden');
     syncHud();
   }
@@ -417,7 +423,11 @@
         if (state.score >= LEVEL_1_GOAL) {
           state.mode = 'victory';
           switchBtn.disabled = true;
+          if (endEyebrow) endEyebrow.textContent = 'Objective Complete';
           endTitle.textContent = 'Level 1 Complete';
+          if (endReason) {
+            endReason.textContent = `Captured all ${LEVEL_1_GOAL} sharp silhouettes before the light faded.`;
+          }
           finalScore.textContent = `${state.score}/${LEVEL_1_GOAL} in ${formatElapsed(state.elapsedTime)}`;
           gameOverOverlay.classList.remove('hidden');
           syncHud(); // Freeze final readout
@@ -945,6 +955,8 @@
     } else if (e.code === 'Space' && state.mode === 'playing') {
       e.preventDefault();
       if (!e.repeat) toggleMirrors();
+    } else if (e.code === 'KeyR' && !e.repeat && state.mode !== 'title') {
+      resetGame();
     }
   });
 
