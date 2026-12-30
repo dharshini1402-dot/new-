@@ -76,10 +76,16 @@
     mirrorDisplayAngle: 0, // smoothly interpolated
     requiredAngle: 90, // one of 0,45,90,135,180,225,270,315
     captureProgress: 0,
+    captureLocked: false, // Prevents double credit on a single capture window
     currentSilhouette: SILHOUETTES[0],
     hazardsEnabled: false, // Step 03: keep hardening resin drips inactive
     firstSuccessDone: false,
     selectedPartId: null,
+    exposure: 50,
+    edgeClarity: 50,
+    outlineMatch: 0,
+    lastResultText: '',
+    lastResultTimer: 0,
     drips: [],
     dripTimer: 1.8,
     particles: [],
@@ -193,6 +199,7 @@
     const angleStep = Math.floor(Math.random() * 8) * 45;
     state.requiredAngle = angleStep === state.mirrorAngle ? (angleStep + 90) % 360 : angleStep;
     state.captureProgress = 0;
+    state.captureLocked = false;
   }
 
   function resetGame() {
@@ -212,6 +219,11 @@
     state.switchFlash = 0;
     state.captureFlash = 0;
     state.hitFlash = 0;
+    state.exposure = 50;
+    state.edgeClarity = 50;
+    state.outlineMatch = 0;
+    state.lastResultText = '';
+    state.lastResultTimer = 0;
     resetInteractiveParts();
     pickNextTarget();
     startOverlay.classList.add('hidden');
@@ -331,6 +343,7 @@
     state.switchFlash = Math.max(0, state.switchFlash - dt * 2.5);
     state.captureFlash = Math.max(0, state.captureFlash - dt * 1.8);
     state.hitFlash = Math.max(0, state.hitFlash - dt * 2.2);
+    state.lastResultTimer = Math.max(0, state.lastResultTimer - dt);
 
     // Update particles even outside active play for smooth transitions
     for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -359,23 +372,31 @@
       return;
     }
 
-    // Check sharpness & mirror alignment
+    // Level 1 core rule: trade iris exposure for edge clarity, score outline vs guide while light remains
+    const normalizedIris = (state.irisRadius - APERTURE_MIN) / (APERTURE_MAX - APERTURE_MIN);
+    state.exposure = Math.round(normalizedIris * 100);
     const focusError = Math.abs(state.irisRadius - state.targetRadius);
     const aligned = isMirrorAligned();
     const sharpness = aligned ? Math.max(0, 1 - focusError / 22) : 0;
+    state.edgeClarity = Math.round(Math.max(0, 1 - focusError / (APERTURE_MAX - APERTURE_MIN)) * 100);
+    state.outlineMatch = Math.round(sharpness * 100);
 
-    if (sharpness > 0.62) {
+    if (sharpness > 0.62 && !state.captureLocked) {
       state.captureProgress += (0.55 + sharpness * 0.6) * dt;
       if (state.captureProgress >= 1) {
+        state.captureLocked = true; // Guard against double credit
+        const matchPct = Math.round(sharpness * 100);
         state.score += 1;
         state.firstSuccessDone = true;
         state.light = Math.min(100, state.light + 24);
         state.captureFlash = 1;
+        state.lastResultText = `Captured ${state.currentSilhouette.name} (${matchPct}% match)`;
+        state.lastResultTimer = 2.0;
         spawnBurst(CX, CY, '#ffe29c', 22);
-        console.info(`[G1567] Captured ${state.currentSilhouette.name}! Score: ${state.score}`);
+        console.info(`[G1567] Captured ${state.currentSilhouette.name} (${matchPct}% match)! Score: ${state.score}`);
         pickNextTarget();
       }
-    } else {
+    } else if (sharpness <= 0.62) {
       state.captureProgress = Math.max(0, state.captureProgress - dt * 0.35);
     }
 
@@ -858,6 +879,15 @@
     drawParticles();
     drawCornerGuides();
     drawFirstInteractionHint();
+    if (state.lastResultTimer > 0 && state.lastResultText) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, state.lastResultTimer);
+      ctx.font = '700 15px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#c8ff82';
+      ctx.fillText(state.lastResultText, CX, CY - APERTURE_OUTER - 32);
+      ctx.restore();
+    }
   }
 
   let lastTime = performance.now();
@@ -959,6 +989,57 @@
       toggleMirrors();
     }
   });
+
+  // Expose lightweight interaction self-test helper for DevTools verification
+  window.__G1567_runInteractionTests = function runInteractionTests() {
+    const saved = {
+      mode: state.mode,
+      score: state.score,
+      light: state.light,
+      irisRadius: state.irisRadius,
+      targetRadius: state.targetRadius,
+      mirrorAngle: state.mirrorAngle,
+      requiredAngle: state.requiredAngle,
+      captureProgress: state.captureProgress,
+      captureLocked: state.captureLocked,
+    };
+
+    const results = {};
+    state.mode = 'playing';
+    state.score = 0;
+    state.light = 100;
+    state.targetRadius = 70;
+    state.requiredAngle = 90;
+
+    // 1. Valid action: exact mirror angle + centered iris
+    state.mirrorAngle = 90;
+    state.irisRadius = 70;
+    state.captureProgress = 0.99;
+    state.captureLocked = false;
+    update(0.05);
+    results.validAction = state.score === 1;
+
+    // 2. Near miss: mirror off by 45° must not score
+    state.mirrorAngle = 45;
+    state.irisRadius = state.targetRadius;
+    state.captureProgress = 0.99;
+    state.captureLocked = false;
+    update(0.05);
+    results.nearMissNoScore = state.score === 1;
+
+    // 3. Held / duplicate credit guard: captureLocked prevents extra credit
+    state.mirrorAngle = state.requiredAngle;
+    state.irisRadius = state.targetRadius;
+    state.captureProgress = 1;
+    state.captureLocked = true;
+    update(0.05);
+    results.doubleCreditPrevented = state.score === 1;
+
+    Object.assign(state, saved);
+    syncHud();
+    console.info('[G1567 Interaction Tests]', results);
+    return results;
+  };
 
   syncHud();
   updateCanvasReadout();
