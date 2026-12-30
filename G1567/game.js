@@ -76,6 +76,8 @@
     requiredAngle: 90, // one of 0,45,90,135,180,225,270,315
     captureProgress: 0,
     currentSilhouette: SILHOUETTES[0],
+    hazardsEnabled: false, // Step 03: keep hardening resin drips inactive
+    firstSuccessDone: false,
     drips: [],
     dripTimer: 1.8,
     particles: [],
@@ -104,6 +106,7 @@
     state.mirrorAngle = 0;
     state.mirrorDisplayAngle = 0;
     state.captureProgress = 0;
+    state.firstSuccessDone = false;
     state.drips = [];
     state.dripTimer = 1.6;
     state.particles = [];
@@ -242,6 +245,7 @@
       state.captureProgress += (0.55 + sharpness * 0.6) * dt;
       if (state.captureProgress >= 1) {
         state.score += 1;
+        state.firstSuccessDone = true;
         state.light = Math.min(100, state.light + 24);
         state.captureFlash = 1;
         spawnBurst(CX, CY, '#ffe29c', 22);
@@ -252,36 +256,38 @@
       state.captureProgress = Math.max(0, state.captureProgress - dt * 0.35);
     }
 
-    // Spawn and update hardening resin drips
-    state.dripTimer -= dt;
-    if (state.dripTimer <= 0) {
-      spawnDrip();
-      state.dripTimer = Math.max(1.2, 2.9 - state.score * 0.12) + Math.random() * 0.9;
-    }
+    // Step 03: Keep later hazards (hardening resin drips) inactive
+    if (state.hazardsEnabled) {
+      state.dripTimer -= dt;
+      if (state.dripTimer <= 0) {
+        spawnDrip();
+        state.dripTimer = Math.max(1.2, 2.9 - state.score * 0.12) + Math.random() * 0.9;
+      }
 
-    for (let i = state.drips.length - 1; i >= 0; i--) {
-      const d = state.drips[i];
-      if (!d.hardened) {
-        d.y += d.vy * dt;
-        const distToAperture = Math.hypot(d.x - CX, d.y - CY);
-        if (distToAperture < APERTURE_OUTER - 8 && d.y >= CY - APERTURE_OUTER * 0.55) {
-          d.hardened = true;
-          d.hardenTimer = 0;
-          state.integrity -= 1;
-          state.hitFlash = 1;
-          spawnBurst(d.x, d.y, '#e87a24', 12);
-          if (state.integrity <= 0) {
+      for (let i = state.drips.length - 1; i >= 0; i--) {
+        const d = state.drips[i];
+        if (!d.hardened) {
+          d.y += d.vy * dt;
+          const distToAperture = Math.hypot(d.x - CX, d.y - CY);
+          if (distToAperture < APERTURE_OUTER - 8 && d.y >= CY - APERTURE_OUTER * 0.55) {
+            d.hardened = true;
+            d.hardenTimer = 0;
+            state.integrity -= 1;
+            state.hitFlash = 1;
+            spawnBurst(d.x, d.y, '#e87a24', 12);
+            if (state.integrity <= 0) {
+              state.drips.splice(i, 1);
+              endGame('Aperture Jammed');
+              return;
+            }
+          } else if (d.y > H + 30) {
             state.drips.splice(i, 1);
-            endGame('Aperture Jammed');
-            return;
           }
-        } else if (d.y > H + 30) {
-          state.drips.splice(i, 1);
-        }
-      } else {
-        d.hardenTimer += dt;
-        if (d.hardenTimer > 2.6) {
-          state.drips.splice(i, 1);
+        } else {
+          d.hardenTimer += dt;
+          if (d.hardenTimer > 2.6) {
+            state.drips.splice(i, 1);
+          }
         }
       }
     }
@@ -628,16 +634,83 @@
     ctx.restore();
   }
 
+  function drawTwoNodeHousing() {
+    const leftNodeX = CX - APERTURE_OUTER - 38;
+    const rightNodeX = CX + APERTURE_OUTER + 38;
+    const nodeY = CY;
+
+    ctx.save();
+    // Brass connecting yoke
+    ctx.strokeStyle = '#9a6220';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(leftNodeX, nodeY);
+    ctx.lineTo(rightNodeX, nodeY);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffd88a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(leftNodeX, nodeY - 4);
+    ctx.lineTo(rightNodeX, nodeY - 4);
+    ctx.stroke();
+
+    // Two aperture control nodes
+    for (const nx of [leftNodeX, rightNodeX]) {
+      const grad = ctx.createRadialGradient(nx - 4, nodeY - 4, 2, nx, nodeY, 20);
+      grad.addColorStop(0, '#ffe6a6');
+      grad.addColorStop(0.55, '#d47c18');
+      grad.addColorStop(1, '#4a2108');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(nx, nodeY, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 226, 156, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFirstInteractionHint() {
+    if (state.mode !== 'playing' || state.firstSuccessDone) return;
+    const msg = isMirrorAligned()
+      ? 'Focus iris (W/S or Scroll) to match dashed ring'
+      : 'Press Space to align mirrors, then focus iris';
+    ctx.save();
+    ctx.font = '600 13px "Segoe UI", sans-serif';
+    const textW = ctx.measureText(msg).width;
+    const boxW = textW + 26;
+    const boxH = 30;
+    const x = CX - boxW / 2;
+    const y = 26;
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.88)';
+    ctx.strokeStyle = 'rgba(255, 211, 122, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe5a8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg, CX, y + boxH / 2 + 1);
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
     drawLightBeams();
     drawMirrorPanel(CX - 255, CY - 115, state.mirrorDisplayAngle);
     drawMirrorPanel(CX + 255, CY - 115, -state.mirrorDisplayAngle);
+    drawTwoNodeHousing();
     drawAperture();
-    drawDrips();
+    if (state.hazardsEnabled) drawDrips();
     drawParticles();
     drawCornerGuides();
+    drawFirstInteractionHint();
   }
 
   let lastTime = performance.now();
