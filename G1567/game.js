@@ -124,6 +124,7 @@
     requiredAngle: 90, // one of 0,45,90,135,180,225,270,315
     captureProgress: 0,
     captureLocked: false, // Prevents double credit on a single capture window
+    resultShown: false, // Ensures only one result overlay appears per run
     currentSilhouette: SILHOUETTES[0],
     hazardsEnabled: false, // Step 03: keep hardening resin drips inactive
     firstSuccessDone: false,
@@ -247,6 +248,7 @@
     state.requiredAngle = angleStep === state.mirrorAngle ? (angleStep + 90) % 360 : angleStep;
     state.captureProgress = 0;
     state.captureLocked = false;
+    state.resultShown = false;
   }
 
   function getLevelConfig() {
@@ -271,6 +273,7 @@
     state.mirrorDisplayAngle = 0;
     state.captureProgress = 0;
     state.captureLocked = false;
+    state.resultShown = false;
     state.firstSuccessDone = false;
     state.drips = [];
     state.dripTimer = cfg.dripInterval;
@@ -367,6 +370,8 @@
   }
 
   function endGame(reason, detail) {
+    if (state.resultShown) return;
+    state.resultShown = true;
     state.mode = 'gameover';
     switchBtn.disabled = true;
     if (endEyebrow) endEyebrow.textContent = 'Run Ended';
@@ -484,7 +489,12 @@
         spawnBurst(CX, CY, '#ffe29c', 22);
         console.info(`[G1567] Captured ${state.currentSilhouette.name} (${matchPct}% match)! Score: ${state.score}`);
         const cfg = getLevelConfig();
-        if (state.score >= cfg.goal) {
+        const mandatoryMet =
+          state.score >= cfg.goal &&
+          state.light > 0 &&
+          (!cfg.hazardsEnabled || state.integrity > 0);
+        if (mandatoryMet && !state.resultShown) {
+          state.resultShown = true;
           state.mode = 'victory';
           switchBtn.disabled = true;
           if (endEyebrow) endEyebrow.textContent = 'Objective Complete';
