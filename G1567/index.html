@@ -39,11 +39,13 @@
     </header>
 
     <main class="stage">
-      <canvas id="gameCanvas" width="960" height="580" aria-label="Amber Aperture cavern simulation canvas"></canvas>
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Amber Aperture cavern simulation canvas"></canvas>
+      </div>
 
       <div id="startOverlay" class="overlay">
         <div class="overlay-card">
-          <p class="eyebrow">Fossilized Cavern Simulation • Step 01</p>
+          <p class="eyebrow">Fossilized Cavern Simulation • Step 02</p>
           <h2>Amber Aperture</h2>
           <p class="desc">
             Focus the iris shutter blades inside the amber-resin mechanism to capture sharp fossil silhouettes before the light fades. Toggle the switch to rotate mirror panels by <strong>45°</strong>, and click falling resin drips before they harden on the aperture.
@@ -69,10 +71,22 @@
       </div>
     </main>
 
+    <section class="playfield-dock" aria-label="Instructions and controls">
+      <div class="instructions-panel">
+        <span class="dock-title">Instructions</span>
+        <span class="dock-text"><strong>W/S</strong> or <strong>↑/↓</strong> or <strong>Scroll</strong> focus iris • <strong>Space</strong> rotate mirrors 45° • <strong>Click</strong> drips to clear</span>
+      </div>
+      <div class="dock-actions">
+        <span class="pointer-readout">Ptr: <strong id="pointerReadout">--, --</strong></span>
+        <button id="retryBtn" class="btn btn-secondary" type="button">Retry</button>
+      </div>
+    </section>
+
     <footer class="footer-note">
       <span>Iris: <strong id="irisReadout">56%</strong></span>
       <span>Target Focus: <strong id="targetReadout">--</strong></span>
       <span>Alignment: <strong id="alignReadout">--</strong></span>
+      <span>Canvas: <strong id="canvasSizeReadout">960×540</strong></span>
     </footer>
   </div>
 

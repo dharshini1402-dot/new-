@@ -8,6 +8,7 @@
   const gameOverOverlay = document.getElementById('gameOverOverlay');
   const startBtn = document.getElementById('startBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const retryBtn = document.getElementById('retryBtn');
   const switchBtn = document.getElementById('switchBtn');
 
   const scoreValue = document.getElementById('scoreValue');
@@ -17,16 +18,42 @@
   const irisReadout = document.getElementById('irisReadout');
   const targetReadout = document.getElementById('targetReadout');
   const alignReadout = document.getElementById('alignReadout');
+  const pointerReadout = document.getElementById('pointerReadout');
+  const canvasSizeReadout = document.getElementById('canvasSizeReadout');
   const finalScore = document.getElementById('finalScore');
   const endTitle = document.getElementById('endTitle');
 
-  const W = canvas.width;
-  const H = canvas.height;
+  const LOGICAL_W = 960;
+  const LOGICAL_H = 540;
+  canvas.width = LOGICAL_W;
+  canvas.height = LOGICAL_H;
+  const W = LOGICAL_W;
+  const H = LOGICAL_H;
   const CX = W * 0.5;
-  const CY = H * 0.53;
-  const APERTURE_OUTER = 148;
-  const APERTURE_MIN = 28;
-  const APERTURE_MAX = 122;
+  const CY = H * 0.52;
+  const APERTURE_OUTER = 140;
+  const APERTURE_MIN = 26;
+  const APERTURE_MAX = 114;
+
+  function mapPointerToLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) {
+      return { x: 0, y: 0 };
+    }
+    const x = ((clientX - rect.left) / rect.width) * LOGICAL_W;
+    const y = ((clientY - rect.top) / rect.height) * LOGICAL_H;
+    return {
+      x: Math.max(0, Math.min(LOGICAL_W, x)),
+      y: Math.max(0, Math.min(LOGICAL_H, y)),
+    };
+  }
+
+  function updateCanvasReadout() {
+    const rect = canvas.getBoundingClientRect();
+    if (canvasSizeReadout) {
+      canvasSizeReadout.textContent = `${LOGICAL_W}×${LOGICAL_H} (${Math.round(rect.width)}×${Math.round(rect.height)} css)`;
+    }
+  }
 
   const SILHOUETTES = [
     { name: 'Trilobite', kind: 'trilobite' },
@@ -579,6 +606,28 @@
     }
   }
 
+  function drawCornerGuides() {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 211, 122, 0.4)';
+    ctx.lineWidth = 2;
+    const len = 18;
+    const pad = 8;
+    const corners = [
+      [pad, pad, 1, 1],
+      [W - pad, pad, -1, 1],
+      [pad, H - pad, 1, -1],
+      [W - pad, H - pad, -1, -1],
+    ];
+    for (const [x, y, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + sy * len);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + sx * len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
@@ -588,6 +637,7 @@
     drawAperture();
     drawDrips();
     drawParticles();
+    drawCornerGuides();
   }
 
   let lastTime = performance.now();
@@ -602,7 +652,9 @@
   // Input listeners
   startBtn.addEventListener('click', resetGame);
   restartBtn.addEventListener('click', resetGame);
+  if (retryBtn) retryBtn.addEventListener('click', resetGame);
   switchBtn.addEventListener('click', toggleMirrors);
+  window.addEventListener('resize', updateCanvasReadout);
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -637,13 +689,21 @@
     { passive: false }
   );
 
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = mapPointerToLogical(e.clientX, e.clientY);
+    if (pointerReadout) {
+      pointerReadout.textContent = `${Math.round(pt.x)}, ${Math.round(pt.y)}`;
+    }
+  });
+
   canvas.addEventListener('pointerdown', (e) => {
+    const pt = mapPointerToLogical(e.clientX, e.clientY);
+    const px = pt.x;
+    const py = pt.y;
+    if (pointerReadout) {
+      pointerReadout.textContent = `${Math.round(px)}, ${Math.round(py)}`;
+    }
     if (state.mode !== 'playing') return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
-    const px = (e.clientX - rect.left) * scaleX;
-    const py = (e.clientY - rect.top) * scaleY;
 
     // Click falling drips to clear them
     for (let i = state.drips.length - 1; i >= 0; i--) {
@@ -665,6 +725,7 @@
   });
 
   syncHud();
-  console.info('[G1567 Amber Aperture] Ready. Click Start to begin.');
+  updateCanvasReadout();
+  console.info('[G1567 Amber Aperture] Ready (960x540 logical canvas). Click Start to begin.');
   requestAnimationFrame(frame);
 })();
