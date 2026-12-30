@@ -15,3 +15,17 @@ Single-screen 2D HTML5 Canvas simulation set in fossilized amber caverns.
 ## Blockers Found
 - None found during code review.
 - Hardening resin drips remain intentionally inactive (`hazardsEnabled: false`) for Level 1.
+
+## Regression Tests (Step 19 of 20)
+
+| # | Check | Stage | Status | Notes |
+|---|-------|-------|--------|-------|
+| 1 | Keyboard & pointer parity (`W/S` / `↑/↓` / `Scroll` / Node clicks = `±6`, `Space` / Mirror click = `+45°`) | L1 & L2 | Reviewed (Unrun in browser) | Shared `IRIS_STEP = 6` and `toggleMirrors()` handlers verified in `game.js`. |
+| 2 | Boundary cases (iris clamped `[26, 114]`, pointer clamped `[0..960, 0..540]`, mirror wraps `0–315°`) | L1 & L2 | Reviewed (Unrun in browser) | Clamping enforced in `adjustIris()`, `mapPointerToLogical()`, and `toggleMirrors()`. |
+| 3 | L1 → Win → Next → L2 transition | L1 → L2 | Reviewed (Unrun in browser) | `startLevel(2)` clears drips, particles, flashes, keys, `jamTimer`, `resultShown`, and starts `hazardPhase: 'recovery'`. |
+| 4 | L2 failure (`Light Faded` & `Aperture Jammed`) | L2 | Reviewed (Unrun in browser) | `endGame()` guarded by `resultShown` so only one overlay can appear. |
+| 5 | Three consecutive restarts (`Retry` / `R` / `Play Again`) | L1 & L2 | Reviewed (Unrun in browser) | `Retry`/`R` resets current stage via `startLevel(state.level)`; `Play Again` restores L1 via `startLevel(1)`. Single `requestAnimationFrame` loop. |
+| 6 | Muted run & reduced motion | L1 & L2 | Reviewed (Unrun in browser) | `muteBtn` silences Web Audio while keeping visual cues active; `prefers-reduced-motion` snaps mirror and iris transitions. |
+
+### Unrun Checks
+- Live browser playtest and DevTools console check (`window.__G1567_runInteractionTests()`) were not executed in this environment (`node` and headless browser are not available). Run manually in Chrome/Edge DevTools before pushing.
