@@ -66,6 +66,8 @@
   const APERTURE_MIN = 26;
   const APERTURE_MAX = 114;
   const IRIS_STEP = 6; // Exact same delta for one key press, one node click, or one wheel step
+  const prefersReducedMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function mapPointerToLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -117,7 +119,9 @@
     hazardPhase: 'recovery', // 'warning' | 'active' | 'recovery'
     hazardTimer: 1.2,
     irisRadius: 72,
+    displayIrisRadius: 72,
     irisVelocity: 0,
+    invalidCueTimer: 0,
     targetRadius: 64,
     mirrorAngle: 0, // discrete steps of 45 deg
     mirrorDisplayAngle: 0, // smoothly interpolated
@@ -268,7 +272,9 @@
     state.hazardPhase = 'recovery';
     state.hazardTimer = 1.2;
     state.irisRadius = 72;
+    state.displayIrisRadius = 72;
     state.irisVelocity = 0;
+    state.invalidCueTimer = 0;
     state.mirrorAngle = 0;
     state.mirrorDisplayAngle = 0;
     state.captureProgress = 0;
@@ -424,10 +430,17 @@
     state.time += dt;
 
     // Smoothly rotate mirror visual angle toward target discrete 45° angle
-    let diff = state.mirrorAngle - state.mirrorDisplayAngle;
-    while (diff > 180) diff -= 360;
-    while (diff < -180) diff += 360;
-    state.mirrorDisplayAngle += diff * Math.min(1, dt * 12);
+    if (prefersReducedMotion) {
+      state.mirrorDisplayAngle = state.mirrorAngle;
+      state.displayIrisRadius = state.irisRadius;
+    } else {
+      let diff = state.mirrorAngle - state.mirrorDisplayAngle;
+      while (diff > 180) diff -= 360;
+      while (diff < -180) diff += 360;
+      state.mirrorDisplayAngle += diff * Math.min(1, dt * 12);
+      state.displayIrisRadius += (state.irisRadius - state.displayIrisRadius) * Math.min(1, dt * 14);
+    }
+    state.invalidCueTimer = Math.max(0, state.invalidCueTimer - dt);
 
     state.switchFlash = Math.max(0, state.switchFlash - dt * 2.5);
     state.captureFlash = Math.max(0, state.captureFlash - dt * 1.8);
@@ -879,6 +892,16 @@
       ctx.beginPath();
       ctx.arc(CX, CY, APERTURE_OUTER + 16, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    if (state.invalidCueTimer > 0) {
+      ctx.strokeStyle = `rgba(255, 112, 72, ${Math.min(1, state.invalidCueTimer * 2.5)})`;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(CX, CY, state.displayIrisRadius + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Caption under aperture
