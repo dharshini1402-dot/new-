@@ -90,6 +90,14 @@
     { name: 'Ammonite', kind: 'ammonite' },
   ];
 
+  // Separate Level 2 constraint state (inactive in Level 1)
+  const level2Constraints = {
+    dripJamDuration: 2.2,
+    dripJamSpeedFactor: 0.45,
+    dripSpeedBase: 46,
+    maxActiveDrips: 4,
+  };
+
   const state = {
     mode: 'title', // 'title' | 'playing' | 'gameover' | 'victory'
     level: 1,
@@ -98,6 +106,7 @@
     score: 0,
     light: 100,
     integrity: 3,
+    jamTimer: 0,
     irisRadius: 72,
     irisVelocity: 0,
     targetRadius: 64,
@@ -244,6 +253,7 @@
     state.score = 0;
     state.light = 100;
     state.integrity = 3;
+    state.jamTimer = 0;
     state.irisRadius = 72;
     state.irisVelocity = 0;
     state.mirrorAngle = 0;
@@ -422,14 +432,17 @@
 
     state.elapsedTime += dt;
 
-    // Iris blade focusing controls
-    const focusSpeed = 120;
+    // Iris blade focusing controls (slowed temporarily when jammed by Level 2 resin drip)
+    const jamFactor = state.level === 2 && state.jamTimer > 0 ? level2Constraints.dripJamSpeedFactor : 1;
+    const focusSpeed = 120 * jamFactor;
     if (state.keys.up) state.irisRadius += focusSpeed * dt;
     if (state.keys.down) state.irisRadius -= focusSpeed * dt;
     state.irisRadius = Math.max(APERTURE_MIN, Math.min(APERTURE_MAX, state.irisRadius));
+    if (state.jamTimer > 0) state.jamTimer = Math.max(0, state.jamTimer - dt);
 
-    // Light fades over time, slightly faster as score climbs
-    const fadeRate = 2.6 + Math.min(3.4, state.score * 0.25);
+    // Light fades over time, using per-level fadeBase
+    const cfg = getLevelConfig();
+    const fadeRate = cfg.fadeBase + Math.min(3.4, state.score * 0.25);
     state.light -= fadeRate * dt;
     if (state.light <= 0) {
       state.light = 0;
@@ -482,12 +495,12 @@
       state.captureProgress = Math.max(0, state.captureProgress - dt * 0.35);
     }
 
-    // Step 03: Keep later hazards (hardening resin drips) inactive
+    // Step 12: Level 2-only hardening resin drip constraint
     if (state.hazardsEnabled) {
       state.dripTimer -= dt;
-      if (state.dripTimer <= 0) {
+      if (state.dripTimer <= 0 && state.drips.length < level2Constraints.maxActiveDrips) {
         spawnDrip();
-        state.dripTimer = Math.max(1.2, 2.9 - state.score * 0.12) + Math.random() * 0.9;
+        state.dripTimer = Math.max(1.0, cfg.dripInterval - state.score * 0.14) + Math.random() * 0.7;
       }
 
       for (let i = state.drips.length - 1; i >= 0; i--) {
@@ -499,11 +512,12 @@
             d.hardened = true;
             d.hardenTimer = 0;
             state.integrity -= 1;
+            state.jamTimer = level2Constraints.dripJamDuration;
             state.hitFlash = 1;
             spawnBurst(d.x, d.y, '#e87a24', 12);
             if (state.integrity <= 0) {
               state.drips.splice(i, 1);
-              endGame('Aperture Jammed');
+              endGame('Aperture Jammed', 'Hardening resin drips jammed all 3 aperture seals.');
               return;
             }
           } else if (d.y > H + 30) {
