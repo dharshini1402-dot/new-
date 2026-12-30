@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1567 — Amber Aperture</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="hud-bar" aria-label="Simulation status">
+      <div class="brand">
+        <span class="badge">G1567</span>
+        <h1>Amber Aperture</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Silhouettes</span>
+          <span id="scoreValue" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Light</span>
+          <span id="lightValue" class="value">100%</span>
+        </div>
+        <div class="stat">
+          <span class="label">Mirror</span>
+          <span id="mirrorValue" class="value">0°</span>
+        </div>
+        <div class="stat">
+          <span class="label">Integrity</span>
+          <span id="integrityValue" class="value">3/3</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="switchBtn" class="btn btn-secondary" type="button" disabled>
+          Toggle Mirrors (Space)
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="gameCanvas" width="960" height="580" aria-label="Amber Aperture cavern simulation canvas"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <div class="overlay-card">
+          <p class="eyebrow">Fossilized Cavern Simulation • Step 01</p>
+          <h2>Amber Aperture</h2>
+          <p class="desc">
+            Focus the iris shutter blades inside the amber-resin mechanism to capture sharp fossil silhouettes before the light fades. Toggle the switch to rotate mirror panels by <strong>45°</strong>, and click falling resin drips before they harden on the aperture.
+          </p>
+          <ul class="hint-list">
+            <li><strong>W / S</strong> or <strong>↑ / ↓</strong> or <strong>Scroll</strong> — Focus iris blades</li>
+            <li><strong>Space</strong> or <strong>Toggle Mirrors</strong> — Rotate mirrors 45°</li>
+            <li><strong>Click</strong> dripping amber — Clear hardening resin</li>
+          </ul>
+          <button id="startBtn" class="btn btn-primary" type="button">Start</button>
+        </div>
+      </div>
+
+      <div id="gameOverOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <p class="eyebrow">Cavern Darkened</p>
+          <h2 id="endTitle">Light Faded</h2>
+          <p class="desc">
+            Captured silhouettes: <strong id="finalScore">0</strong>
+          </p>
+          <button id="restartBtn" class="btn btn-primary" type="button">Start Again</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-note">
+      <span>Iris: <strong id="irisReadout">56%</strong></span>
+      <span>Target Focus: <strong id="targetReadout">--</strong></span>
+      <span>Alignment: <strong id="alignReadout">--</strong></span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
