@@ -10,7 +10,52 @@
   const restartBtn = document.getElementById('restartBtn');
   const nextLevelBtn = document.getElementById('nextLevelBtn');
   const retryBtn = document.getElementById('retryBtn');
+  const muteBtn = document.getElementById('muteBtn');
   const switchBtn = document.getElementById('switchBtn');
+
+  // Lightweight Web Audio synth initialized only after user input
+  let audioCtx = null;
+  function unlockAudio() {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, endFreq, duration, type, gainPeak) {
+    if (state.muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq && endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSound(kind) {
+    if (state.muted) return;
+    if (kind === 'action') {
+      playTone(520, 660, 0.08, 'triangle', 0.09);
+    } else if (kind === 'warning') {
+      playTone(210, 165, 0.19, 'sawtooth', 0.06);
+    } else if (kind === 'complete') {
+      playTone(440, 440, 0.14, 'triangle', 0.1);
+      setTimeout(() => playTone(554.37, 554.37, 0.14, 'triangle', 0.1), 90);
+      setTimeout(() => playTone(659.25, 659.25, 0.24, 'triangle', 0.11), 180);
+    }
+  }
 
   const LEVELS = {
     1: {
@@ -129,6 +174,7 @@
     captureProgress: 0,
     captureLocked: false, // Prevents double credit on a single capture window
     resultShown: false, // Ensures only one result overlay appears per run
+    muted: false,
     currentSilhouette: SILHOUETTES[0],
     hazardsEnabled: false, // Step 03: keep hardening resin drips inactive
     firstSuccessDone: false,
@@ -260,6 +306,7 @@
   }
 
   function startLevel(levelNum) {
+    unlockAudio();
     const cfg = LEVELS[levelNum] || LEVELS[1];
     state.level = cfg.id;
     state.hazardsEnabled = cfg.hazardsEnabled;
@@ -509,6 +556,7 @@
         if (mandatoryMet && !state.resultShown) {
           state.resultShown = true;
           state.mode = 'victory';
+          playSound('complete');
           switchBtn.disabled = true;
           if (endEyebrow) endEyebrow.textContent = 'Objective Complete';
           endTitle.textContent = `${cfg.name} Complete`;
@@ -536,6 +584,7 @@
         if (state.hazardPhase === 'recovery') {
           state.hazardPhase = 'warning';
           state.hazardTimer = level2Constraints.warningDuration;
+          playSound('warning');
         } else if (state.hazardPhase === 'warning') {
           state.hazardPhase = 'active';
           state.hazardTimer = level2Constraints.activeDuration;
@@ -1093,6 +1142,13 @@
   restartBtn.addEventListener('click', resetGame);
   if (nextLevelBtn) nextLevelBtn.addEventListener('click', () => startLevel(2));
   if (retryBtn) retryBtn.addEventListener('click', resetGame);
+  if (muteBtn) {
+    muteBtn.addEventListener('click', () => {
+      state.muted = !state.muted;
+      muteBtn.textContent = state.muted ? 'Muted' : 'Sound: On';
+      muteBtn.setAttribute('aria-pressed', String(state.muted));
+    });
+  }
   switchBtn.addEventListener('click', toggleMirrors);
   window.addEventListener('resize', updateCanvasReadout);
 
