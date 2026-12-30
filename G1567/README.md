@@ -29,3 +29,33 @@ Single-screen 2D HTML5 Canvas simulation set in fossilized amber caverns.
 
 ### Unrun Checks
 - Live browser playtest and DevTools console check (`window.__G1567_runInteractionTests()`) were not executed in this environment (`node` and headless browser are not available). Run manually in Chrome/Edge DevTools before pushing.
+
+## Static Release Notes (Step 20 of 20)
+
+- **Title:** G1567 — Amber Aperture
+- **Objective:** Capture sharp silhouettes before light fades across fossilized amber caverns as mirror panels rotate 45° whenever a switch is toggled.
+- **Files (relative paths only):** `index.html`, `style.css`, `game.js`, `README.md`
+
+### Controls
+- **Open Iris (`+6`):** `W`, `↑`, Mouse Wheel Up, or click **Right Focus Node**
+- **Close Iris (`-6`):** `S`, `↓`, Mouse Wheel Down, or click **Left Focus Node**
+- **Rotate Mirrors (`+45°`):** `Space`, **Toggle Mirrors** button, or click either **Mirror Panel**
+- **Clear Hardening Resin Drips (Level 2):** Click falling amber drips before they reach the aperture
+- **Audio:** **Sound: On / Muted** button (`#muteBtn`)
+- **Retry Current Level:** **Retry** button or `R`
+- **Play Again (Tutorial):** **Play Again** button after winning Level 2
+
+### Winning Steps
+1. **Level 1 (Tutorial — Goal 3/3):** Click **Start**, toggle mirrors (`Space`) until `Alignment: Aligned`, adjust iris radius (`W/S` or `Scroll`) to match the dashed ring until 3 silhouettes are captured before light fades.
+2. **Level 2 (Finale — Goal 5/5):** Click **Next Level**, watch for the ceiling spout warning glow, click falling resin drips clear during the active phase, keep mirrors aligned, and capture 5 sharp silhouettes while keeping light > 0% and integrity > 0/3.
+
+### Debug Cleanup & Verification
+- Removed debug corner reticle overlay (`drawCornerGuides()`) from the render loop.
+- All asset links use relative paths (`style.css`, `game.js`).
+
+### AI Assistance & Team Changes
+- Implemented iteratively across Steps 01–20 with AI pair-programming assistance inside Antigravity.
+- Git author configured as `dharshini1402-dot` (`tdharshini1402@gmail.com`).
+
+### Open Issues
+- Live browser playtest and DevTools console check should be executed manually in a desktop browser (no headless browser or `node` runtime in this sandbox).

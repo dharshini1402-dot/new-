@@ -1120,7 +1120,6 @@
     }
     if (state.hazardsEnabled) drawDrips();
     drawParticles();
-    drawCornerGuides();
     drawFirstInteractionHint();
     if (state.lastResultTimer > 0 && state.lastResultText) {
       ctx.save();
